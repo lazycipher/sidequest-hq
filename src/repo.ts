@@ -109,7 +109,7 @@ export async function importTodos(projectId: number) {
     const [, file, lineNo, kind, rest] = m;
     const title = rest.replace(/\*\/\s*$|-->\s*$/, "").trim().slice(0, 140);
     const ref = `${file}:${lineNo}`;
-    if (!title || title.length < 3 || /node_modules|\.min\./.test(file)) { skipped++; continue; }
+    if (!title || title.length < 3 || line.length > 400 || /(^|\/)(node_modules|vendor|vendors|dist|build|third_party)\/|\.min\.|\.lock$|lock\.json$/.test(file)) { skipped++; continue; }
     if (existing.has(`${file}|${title}`)) { skipped++; continue; }
     k.createTask({ project_id: p.id, title, description: `${ref} ${title}\n\nImported from a ${kind} comment.`,
       status: "backlog", priority: kind === "FIXME" ? "high" : "medium", tags: ["todo", kind.toLowerCase()] });
