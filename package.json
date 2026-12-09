@@ -1,0 +1,60 @@
+{
+  "name": "sidequest-hq",
+  "version": "0.1.0",
+  "description": "Mission control for all your vibe-coded side projects. A local, free project board that your coding agents keep up to date over MCP.",
+  "keywords": [
+    "mcp",
+    "model-context-protocol",
+    "claude-code",
+    "codex",
+    "cursor",
+    "ai-agents",
+    "vibe-coding",
+    "side-projects",
+    "project-management",
+    "task-tracker",
+    "local-first",
+    "sqlite"
+  ],
+  "homepage": "https://github.com/lazycipher/sidequest-hq#readme",
+  "bugs": {
+    "url": "https://github.com/lazycipher/sidequest-hq/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/lazycipher/sidequest-hq.git"
+  },
+  "license": "MIT",
+  "author": "Himanshu Singh",
+  "type": "module",
+  "bin": {
+    "sidequest": "dist/cli.js"
+  },
+  "files": [
+    "dist",
+    "public",
+    "README.md",
+    "LICENSE"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "build": "tsc",
+    "dev": "tsc && node dist/cli.js web",
+    "start": "node dist/cli.js web",
+    "mcp": "node dist/cli.js mcp",
+    "prepublishOnly": "npm run build",
+    "test": "tsc && node scripts/smoke.mjs"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "better-sqlite3": "^13.2.0",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/better-sqlite3": "^9.6.0",
+    "@types/node": "^26.6.11",
+    "typescript": "^7.0.2"
+  }
+}

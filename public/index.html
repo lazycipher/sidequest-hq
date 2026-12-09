@@ -1,0 +1,337 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sidequest HQ</title>
+<style>
+  :root {
+    --bg: #0f1115; --panel: #161920; --card: #1d2129; --card-h: #242934; --line: #2a2f3a;
+    --text: #e6e8ec; --muted: #8b93a3; --accent: #6ea8fe;
+    --urgent: #f87171; --high: #fb923c; --medium: #facc15; --low: #64748b;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 14px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; background: var(--bg); color: var(--text); display: flex; height: 100vh; overflow: hidden; }
+  button, input, select, textarea { font: inherit; color: inherit; }
+  button { cursor: pointer; }
+  input, select, textarea { background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; width: 100%; }
+  textarea { resize: vertical; min-height: 80px; }
+  input:focus, select:focus, textarea:focus { outline: 1px solid var(--accent); border-color: var(--accent); }
+  .btn { background: var(--card); border: 1px solid var(--line); border-radius: 6px; padding: 5px 10px; }
+  .btn:hover { background: var(--card-h); }
+  .btn.primary { background: var(--accent); color: #0b1220; border-color: var(--accent); font-weight: 600; }
+  .btn.danger { color: var(--urgent); }
+
+  aside { width: 240px; flex-shrink: 0; background: var(--panel); border-right: 1px solid var(--line); display: flex; flex-direction: column; }
+  aside h1 { font-size: 15px; margin: 0; padding: 16px; }
+  .nav { overflow-y: auto; flex: 1; padding: 0 8px 8px; }
+  .nav-item { display: flex; justify-content: space-between; align-items: center; padding: 7px 10px; border-radius: 6px; cursor: pointer; color: var(--muted); gap: 8px; }
+  .nav-item:hover { background: var(--card); color: var(--text); }
+  .nav-item.active { background: var(--card-h); color: var(--text); }
+  .nav-item .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .nav-sep { font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); padding: 14px 10px 6px; }
+  .counts { display: flex; gap: 6px; font-size: 11px; flex-shrink: 0; }
+  .counts .b { color: var(--urgent); }
+  .counts .ip { color: var(--accent); }
+  .new-project { padding: 8px; border-top: 1px solid var(--line); }
+
+  main { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+  header { display: flex; gap: 10px; align-items: center; padding: 12px 16px; border-bottom: 1px solid var(--line); }
+  header h2 { margin: 0; font-size: 16px; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  header .sub { color: var(--muted); font-size: 12px; font-weight: normal; margin-left: 8px; }
+  header input { width: 220px; }
+
+  .board { flex: 1; display: flex; gap: 12px; padding: 16px; overflow-x: auto; }
+  .col { flex: 1 1 0; min-width: 170px; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; display: flex; flex-direction: column; max-height: 100%; }
+  .col.over { border-color: var(--accent); }
+  .col-h { padding: 10px 12px; display: flex; justify-content: space-between; font-weight: 600; font-size: 13px; }
+  .col-h span { color: var(--muted); font-weight: normal; }
+  .cards { padding: 0 8px 8px; overflow-y: auto; flex: 1; min-height: 40px; display: flex; flex-direction: column; gap: 6px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-left: 3px solid var(--medium); border-radius: 7px; padding: 8px 10px; cursor: grab; }
+  .card:hover { background: var(--card-h); }
+  .card.dragging { opacity: .4; }
+  .card.p-urgent { border-left-color: var(--urgent); } .card.p-high { border-left-color: var(--high); }
+  .card.p-medium { border-left-color: var(--medium); } .card.p-low { border-left-color: var(--low); }
+  .card .t { word-break: break-word; }
+  .card .meta { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; font-size: 11px; color: var(--muted); align-items: center; }
+  .chip { background: var(--bg); border: 1px solid var(--line); border-radius: 10px; padding: 0 7px; font-size: 11px; color: var(--muted); }
+  .chip.proj { color: var(--accent); }
+  .add-row { padding: 0 8px 8px; }
+  .add-row input { font-size: 13px; }
+
+  .overview { flex: 1; overflow-y: auto; padding: 16px; display: grid; grid-template-columns: repeat(auto-fit, minmax(380px, 1fr)); gap: 16px; align-content: start; }
+  .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; }
+  .panel h3 { margin: 0 0 10px; font-size: 13px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); }
+  .row { display: flex; gap: 8px; align-items: baseline; padding: 6px 0; border-bottom: 1px solid var(--line); cursor: pointer; }
+  .row:last-child { border-bottom: 0; }
+  .row .grow { flex: 1; min-width: 0; }
+  .st { font-size: 11px; padding: 0 6px; border-radius: 4px; background: var(--bg); white-space: nowrap; }
+  .st.blocked { color: var(--urgent); } .st.in_progress { color: var(--accent); } .st.review { color: #c084fc; }
+  .note-body { white-space: pre-wrap; word-break: break-word; }
+  .when { color: var(--muted); font-size: 11px; white-space: nowrap; }
+  .empty { color: var(--muted); padding: 8px 0; }
+  .proj-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 8px; }
+  .proj-card { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 10px; cursor: pointer; }
+  .proj-card:hover { background: var(--card-h); }
+  .proj-card b { display: block; margin-bottom: 4px; }
+  .bar { height: 4px; background: var(--bg); border-radius: 2px; margin-top: 8px; overflow: hidden; }
+  .bar div { height: 100%; background: #4ade80; }
+
+  .drawer { position: fixed; top: 0; right: 0; bottom: 0; width: min(520px, 100vw); background: var(--panel); border-left: 1px solid var(--line); box-shadow: -10px 0 30px #0008; transform: translateX(100%); transition: transform .15s; display: flex; flex-direction: column; z-index: 10; }
+  .drawer.open { transform: none; }
+  .drawer-h { display: flex; justify-content: space-between; align-items: center; padding: 12px 16px; border-bottom: 1px solid var(--line); }
+  .drawer-b { flex: 1; overflow-y: auto; padding: 16px; display: flex; flex-direction: column; gap: 10px; }
+  .drawer label { font-size: 12px; color: var(--muted); display: block; margin-bottom: 3px; }
+  .grid3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
+  .notes { display: flex; flex-direction: column; gap: 8px; }
+  .note { background: var(--card); border-radius: 6px; padding: 8px 10px; }
+  .note.system { background: none; padding: 0 10px; color: var(--muted); font-size: 12px; }
+  .note .who { font-size: 11px; color: var(--muted); margin-bottom: 2px; }
+  .actions { display: flex; gap: 8px; justify-content: space-between; }
+
+  .modal-bg { position: fixed; inset: 0; background: #0009; display: none; align-items: center; justify-content: center; z-index: 20; }
+  .modal-bg.open { display: flex; }
+  .modal { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 18px; width: 420px; display: flex; flex-direction: column; gap: 10px; }
+  .modal h3 { margin: 0; }
+</style>
+</head>
+<body>
+<aside>
+  <h1>⚔︎ Sidequest HQ</h1>
+  <div class="nav" id="nav"></div>
+  <div class="new-project"><button class="btn" style="width:100%" onclick="openProjectModal()">+ New project</button></div>
+</aside>
+<main>
+  <header>
+    <h2 id="title"></h2>
+    <input id="search" placeholder="Search tasks…" oninput="render()">
+    <button class="btn" id="editProjectBtn" onclick="openProjectModal(currentProject())" style="display:none">Edit project</button>
+  </header>
+  <div id="view" style="flex:1;display:flex;min-height:0"></div>
+</main>
+
+<div class="drawer" id="drawer"></div>
+
+<div class="modal-bg" id="modal" onclick="if(event.target===this)closeModal()">
+  <form class="modal" onsubmit="saveProject(event)">
+    <h3 id="modalTitle">New project</h3>
+    <div><label>Name</label><input name="name" required></div>
+    <div><label>Directory path (lets agents find it from their cwd)</label><input name="path" placeholder="/Users/you/coding/apps/myproject"></div>
+    <div><label>Description</label><textarea name="description" style="min-height:60px"></textarea></div>
+    <label style="display:flex;gap:6px;align-items:center"><input type="checkbox" name="archived" style="width:auto"> Archived</label>
+    <div class="actions"><button type="button" class="btn" onclick="closeModal()">Cancel</button><button class="btn primary">Save</button></div>
+  </form>
+</div>
+
+<script>
+const STATUSES = [["backlog","Backlog"],["todo","To do"],["in_progress","In progress"],["blocked","Blocked"],["review","Review"],["done","Done"]];
+const PRIORITIES = ["urgent","high","medium","low"];
+const S = { view: location.hash.slice(1) || localStorage.view || "overview", projects: [], tasks: [], overview: null, openTask: null, editingProject: null };
+
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
+const api = async (path, opts = {}) => {
+  const r = await fetch("/api" + path, { headers: { "content-type": "application/json" }, ...opts, body: opts.body && JSON.stringify(opts.body) });
+  const d = await r.json();
+  if (!r.ok) { alertBar(d.error); throw new Error(d.error); }
+  return d;
+};
+const alertBar = (msg) => console.error(msg);
+const ago = (ts) => {
+  if (!ts) return "";
+  const d = new Date(ts.includes("T") ? ts : ts.replace(" ", "T") + "Z");
+  const s = (Date.now() - d) / 1000;
+  if (s < 60) return "just now";
+  if (s < 3600) return Math.floor(s / 60) + "m ago";
+  if (s < 86400) return Math.floor(s / 3600) + "h ago";
+  if (s < 86400 * 30) return Math.floor(s / 86400) + "d ago";
+  return d.toLocaleDateString();
+};
+const currentProject = () => S.projects.find((p) => "p" + p.id === S.view);
+const label = (s) => (STATUSES.find((x) => x[0] === s) || [, s])[1];
+
+async function load() {
+  S.projects = await api("/projects");
+  if (S.view === "overview") S.overview = await api("/overview");
+  else {
+    const p = currentProject();
+    S.tasks = await api("/tasks" + (p ? "?project=" + p.id : ""));
+  }
+  render();
+}
+
+function go(view) { S.view = localStorage.view = view; history.replaceState(null, "", "#" + view); $("search").value = ""; load(); }
+window.addEventListener("hashchange", () => location.hash.slice(1) !== S.view && go(location.hash.slice(1) || "overview"));
+
+function renderNav() {
+  const item = (id, name, extra = "") =>
+    `<div class="nav-item ${S.view === id ? "active" : ""}" onclick="go('${id}')"><span class="name">${esc(name)}</span>${extra}</div>`;
+  $("nav").innerHTML =
+    item("overview", "◉ Overview") + item("all", "☰ All tasks") +
+    `<div class="nav-sep">Projects</div>` +
+    S.projects.map((p) => item("p" + p.id, p.name,
+      `<span class="counts">${p.blocked ? `<span class="b">${p.blocked}!</span>` : ""}${p.in_progress ? `<span class="ip">${p.in_progress}●</span>` : ""}<span>${p.open_tasks}</span></span>`)).join("") +
+    (S.projects.length ? "" : `<div class="empty" style="padding:8px 10px">No projects yet</div>`);
+}
+
+function render() {
+  renderNav();
+  const p = currentProject();
+  $("editProjectBtn").style.display = p ? "" : "none";
+  $("search").style.display = S.view === "overview" ? "none" : "";
+  if (S.view === "overview") return renderOverview();
+  $("title").innerHTML = p ? `${esc(p.name)}<span class="sub">${esc(p.path || "")}</span>` : "All tasks";
+  renderBoard(p);
+}
+
+function renderOverview() {
+  $("title").textContent = "Overview";
+  const o = S.overview;
+  if (!o) return;
+  const active = (st) => o.active.filter((t) => t.status === st);
+  const taskRows = (list) => list.length ? list.map((t) =>
+    `<div class="row" onclick="openTask(${t.id})"><span class="st ${t.status}">${label(t.status)}</span><span class="grow">${esc(t.title)}</span><span class="chip proj">${esc(t.project_name)}</span></div>`).join("")
+    : `<div class="empty">Nothing here</div>`;
+  $("view").innerHTML = `<div class="overview">
+    <div class="panel" style="grid-column:1/-1"><h3>Projects</h3>
+      ${o.projects.length ? `<div class="proj-grid">${o.projects.map((p) => {
+        const total = p.open_tasks + p.done, pct = total ? Math.round((p.done / total) * 100) : 0;
+        return `<div class="proj-card" onclick="go('p${p.id}')"><b>${esc(p.name)}</b>
+          <div class="counts"><span>${p.open_tasks} open</span>${p.in_progress ? `<span class="ip">${p.in_progress} active</span>` : ""}${p.blocked ? `<span class="b">${p.blocked} blocked</span>` : ""}</div>
+          <div class="when">active ${ago(p.last_activity)}</div><div class="bar"><div style="width:${pct}%"></div></div></div>`;
+      }).join("")}</div>` : `<div class="empty">Create a project, or ask an agent to register the repo it's working in.</div>`}
+    </div>
+    <div class="panel"><h3>Blocked</h3>${taskRows(active("blocked"))}</div>
+    <div class="panel"><h3>In progress</h3>${taskRows(active("in_progress"))}</div>
+    <div class="panel"><h3>In review</h3>${taskRows(active("review"))}</div>
+    <div class="panel"><h3>Recent activity</h3>${o.recent.length ? o.recent.map((n) =>
+      `<div class="row" ${n.task_id ? `onclick="openTask(${n.task_id})"` : ""}><div class="grow">
+        <div><span class="chip proj">${esc(n.project_name)}</span> ${n.task_title ? `<b>${esc(n.task_title)}</b>` : ""}</div>
+        <div class="note-body">${esc(n.body)}</div></div><span class="when">${ago(n.created_at)}</span></div>`).join("")
+      : `<div class="empty">No notes yet</div>`}</div>
+  </div>`;
+}
+
+function renderBoard(p) {
+  const q = $("search").value.toLowerCase();
+  const tasks = S.tasks.filter((t) => !q || (t.title + " " + t.description + " " + t.tags.join(" ")).toLowerCase().includes(q));
+  $("view").innerHTML = `<div class="board">${STATUSES.map(([st, name]) => {
+    let list = tasks.filter((t) => t.status === st);
+    if (st === "done") list = list.sort((a, b) => (b.completed_at || "").localeCompare(a.completed_at || "")).slice(0, 50);
+    return `<div class="col" data-status="${st}" ondragover="dragOver(event)" ondragleave="this.classList.remove('over')" ondrop="drop(event)">
+      <div class="col-h">${name} <span>${list.length}</span></div>
+      <div class="cards">${list.map((t) => `
+        <div class="card p-${t.priority}" draggable="true" data-id="${t.id}" ondragstart="dragStart(event)" ondragend="this.classList.remove('dragging')" onclick="openTask(${t.id})">
+          <div class="t">${esc(t.title)}</div>
+          <div class="meta">${!p ? `<span class="chip proj">${esc(t.project_name)}</span>` : ""}${t.tags.map((g) => `<span class="chip">${esc(g)}</span>`).join("")}<span class="when" style="margin-left:auto">#${t.id} · ${ago(t.updated_at)}</span></div>
+        </div>`).join("")}</div>
+      ${p && st !== "done" ? `<div class="add-row"><input placeholder="+ Add task" onkeydown="if(event.key==='Enter'&&this.value.trim())quickAdd(this,'${st}')"></div>` : ""}
+    </div>`;
+  }).join("")}</div>`;
+}
+
+let dragId = null;
+function dragStart(e) { dragId = +e.currentTarget.dataset.id; e.currentTarget.classList.add("dragging"); e.dataTransfer.effectAllowed = "move"; }
+function dragOver(e) { e.preventDefault(); e.currentTarget.classList.add("over"); }
+async function drop(e) {
+  e.preventDefault();
+  const col = e.currentTarget; col.classList.remove("over");
+  const status = col.dataset.status;
+  // position: place before the card under the cursor, else at the end
+  const cards = [...col.querySelectorAll(".card")].filter((c) => +c.dataset.id !== dragId);
+  const idx = cards.findIndex((c) => e.clientY < c.getBoundingClientRect().top + c.offsetHeight / 2);
+  const pos = (c) => S.tasks.find((t) => t.id === +c.dataset.id)?.position ?? 0;
+  let position;
+  if (!cards.length) position = 1;
+  else if (idx === -1) position = pos(cards[cards.length - 1]) + 1;
+  else if (idx === 0) position = pos(cards[0]) - 1;
+  else position = (pos(cards[idx - 1]) + pos(cards[idx])) / 2;
+  const t = S.tasks.find((x) => x.id === dragId);
+  if (t) { t.status = status; t.position = position; render(); }
+  await api("/tasks/" + dragId, { method: "PATCH", body: { status, position } });
+  load();
+}
+
+async function quickAdd(input, status) {
+  await api("/tasks", { method: "POST", body: { project_id: currentProject().id, title: input.value.trim(), status } });
+  input.value = "";
+  await load();
+  document.querySelector(`.col[data-status="${status}"] .add-row input`)?.focus();
+}
+
+async function openTask(id) {
+  const t = await api("/tasks/" + id);
+  S.openTask = t;
+  $("drawer").innerHTML = `
+    <div class="drawer-h"><span class="when">#${t.id} · ${esc(t.project_name)} · created ${ago(t.created_at)}</span><button class="btn" onclick="closeTask()">✕</button></div>
+    <div class="drawer-b">
+      <div><label>Title</label><input id="f-title" value="${esc(t.title)}"></div>
+      <div class="grid3">
+        <div><label>Status</label><select id="f-status">${STATUSES.map(([v, n]) => `<option value="${v}" ${v === t.status ? "selected" : ""}>${n}</option>`).join("")}</select></div>
+        <div><label>Priority</label><select id="f-priority">${PRIORITIES.map((v) => `<option ${v === t.priority ? "selected" : ""}>${v}</option>`).join("")}</select></div>
+        <div><label>Project</label><select id="f-project">${S.projects.map((p) => `<option value="${p.id}" ${p.id === t.project_id ? "selected" : ""}>${esc(p.name)}</option>`).join("")}</select></div>
+      </div>
+      <div><label>Tags (comma separated)</label><input id="f-tags" value="${esc(t.tags.join(", "))}"></div>
+      <div><label>Description</label><textarea id="f-desc" style="min-height:140px">${esc(t.description)}</textarea></div>
+      <div class="actions"><button class="btn danger" onclick="deleteTask(${t.id})">Delete</button><button class="btn primary" onclick="saveTask()">Save</button></div>
+      <div><label>Notes & history</label><div class="notes">${t.notes.map((n) => n.author === "system"
+        ? `<div class="note system">${esc(n.body)} · ${ago(n.created_at)}</div>`
+        : `<div class="note"><div class="who">${esc(n.author)} · ${ago(n.created_at)}</div><div class="note-body">${esc(n.body)}</div></div>`).join("") || `<div class="empty">No notes</div>`}</div></div>
+      <div><textarea id="f-note" placeholder="Add a note… (⌘↵ to post)" style="min-height:60px" onkeydown="if(event.key==='Enter'&&(event.metaKey||event.ctrlKey))addNote()"></textarea>
+        <div style="text-align:right;margin-top:6px"><button class="btn" onclick="addNote()">Add note</button></div></div>
+    </div>`;
+  $("drawer").classList.add("open");
+}
+function closeTask() { $("drawer").classList.remove("open"); S.openTask = null; }
+async function saveTask() {
+  await api("/tasks/" + S.openTask.id, { method: "PATCH", body: {
+    title: $("f-title").value, status: $("f-status").value, priority: $("f-priority").value, project_id: +$("f-project").value,
+    tags: $("f-tags").value.split(",").map((s) => s.trim()).filter(Boolean), description: $("f-desc").value,
+  } });
+  await openTask(S.openTask.id); load();
+}
+async function addNote() {
+  const body = $("f-note").value.trim();
+  if (!body) return;
+  await api("/notes", { method: "POST", body: { project_id: S.openTask.project_id, task_id: S.openTask.id, body } });
+  await openTask(S.openTask.id); load();
+}
+async function deleteTask(id) {
+  const btn = event.currentTarget;
+  if (btn.dataset.confirm !== "1") { btn.dataset.confirm = "1"; btn.textContent = "Click again to delete"; return; }
+  await api("/tasks/" + id, { method: "DELETE" }); closeTask(); load();
+}
+
+function openProjectModal(p) {
+  S.editingProject = p || null;
+  const f = document.querySelector("#modal form");
+  $("modalTitle").textContent = p ? "Edit project" : "New project";
+  f.name.value = p?.name || ""; f.path.value = p?.path || ""; f.description.value = p?.description || ""; f.archived.checked = !!p?.archived;
+  f.archived.parentElement.style.display = p ? "flex" : "none";
+  $("modal").classList.add("open"); f.name.focus();
+}
+function closeModal() { $("modal").classList.remove("open"); }
+async function saveProject(e) {
+  e.preventDefault();
+  const f = e.target, body = { name: f.name.value.trim(), path: f.path.value.trim() || null, description: f.description.value };
+  if (S.editingProject) {
+    await api("/projects/" + S.editingProject.id, { method: "PATCH", body: { ...body, archived: f.archived.checked } });
+    if (f.archived.checked) S.view = localStorage.view = "overview";
+  } else {
+    const p = await api("/projects", { method: "POST", body });
+    S.view = localStorage.view = "p" + p.id;
+  }
+  closeModal(); load();
+}
+
+document.addEventListener("keydown", (e) => { if (e.key === "Escape") { closeTask(); closeModal(); } });
+// Agents update the DB in the background: poll, but don't clobber an in-progress edit or drag.
+setInterval(() => {
+  const busy = $("modal").classList.contains("open") || document.querySelector(".dragging") ||
+    (document.activeElement && ["INPUT", "TEXTAREA", "SELECT"].includes(document.activeElement.tagName) && document.activeElement.value);
+  if (!busy) load();
+}, 5000);
+load();
+</script>
+</body>
+</html>
