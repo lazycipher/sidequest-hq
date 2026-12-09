@@ -62,6 +62,12 @@ createServer(async (req, res) => {
   } catch (e) {
     send(res, 400, { error: e instanceof Error ? e.message : String(e) });
   }
+}).on("error", (e: NodeJS.ErrnoException) => {
+  if (e.code === "EADDRINUSE") {
+    console.error(`Port ${PORT} is already in use. Is Sidequest HQ already running? Try --port <n>.`);
+    process.exit(1);
+  }
+  throw e;
 }).listen(PORT, HOST, () => {
   console.log(`Sidequest HQ → http://${HOST}:${PORT}  (db: ${k.DB_PATH})`);
 });
