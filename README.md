@@ -16,7 +16,10 @@ Local. Free. One SQLite file. No account, ever.
 npx sidequest-hq demo
 ```
 
-![Sidequest HQ overview](docs/overview.png)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/overview-dark.png">
+  <img alt="Sidequest HQ overview" src="docs/overview-light.png">
+</picture>
 
 </div>
 
@@ -33,10 +36,13 @@ Plenty of task trackers and agent orchestrators exist. They're built for teams, 
 - **🗺 One overview of everything:** every project's open, active and blocked counts, everything in progress or waiting on you, and a feed of what your agents did recently.
 - **🤖 Agent-native via MCP:** Claude Code, Codex, Cursor or any MCP client can read the board, create tasks, move them through statuses and log progress notes. An agent passes its working directory and Sidequest works out which project it's in.
 - **📝 A progress log you'll actually read:** agents leave notes like *"blocked: Safari sends HEIC, need a decoder"* so you can pick any project back up weeks later.
-- **🖱 A fast web board:** drag and drop, quick-add, search, tags, priorities and full task history. It refreshes live while agents work.
+- **🖱 A fast web board:** drag and drop, quick-add, search, tags, priorities and full task history. It refreshes live while agents work, has light and dark themes (or follows your system), and supports keyboard shortcuts (`/` search, `n` new task, `Esc` close).
 - **🔒 Local-first, for real:** everything lives in `~/.sidequest/sidequest.db`. No telemetry, no login, no server to shut down. It works on a plane.
 
-![All tasks across projects](docs/board.png)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/board-dark.png">
+  <img alt="All tasks across projects" src="docs/board-light.png">
+</picture>
 
 ## Quick start
 
@@ -160,7 +166,6 @@ The stack is TypeScript, `better-sqlite3`, the official MCP SDK, Node's `http` m
 
 ## Roadmap
 
-- [ ] Light theme
 - [ ] Task dependencies and sub-tasks
 - [ ] Link tasks to branches and PRs
 - [ ] Import from GitHub Issues and `TODO` comments
