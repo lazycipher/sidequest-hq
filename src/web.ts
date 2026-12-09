@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
 import * as k from "./db.js";
+import * as repo from "./repo.js";
 
 const PORT = Number(process.env.SIDEQUEST_PORT ?? 4747);
 const HOST = process.env.SIDEQUEST_HOST ?? "127.0.0.1";
@@ -20,31 +21,36 @@ const body = (req: IncomingMessage): Promise<any> =>
     req.on("end", () => { try { ok(s ? JSON.parse(s) : {}); } catch (e) { bad(e); } });
   });
 
+const flag = (u: URL, name: string) => u.searchParams.get(name) === "1";
+const num = (u: URL, name: string) => (u.searchParams.get(name) ? Number(u.searchParams.get(name)) : undefined);
+
 type Handler = (m: RegExpMatchArray, url: URL, req: IncomingMessage) => unknown | Promise<unknown>;
 const routes: [string, RegExp, Handler][] = [
-  ["GET", /^\/api\/overview$/, () => k.overview()],
-  ["GET", /^\/api\/projects$/, (_m, u) => k.listProjects(u.searchParams.get("archived") === "1")],
+  ["GET", /^\/api\/overview$/, (_m, u) => k.overview({ tag: u.searchParams.get("tag") ?? undefined, include_parked: flag(u, "parked") })],
+  ["GET", /^\/api\/digest$/, (_m, u) => k.digest(num(u, "days") ?? 7)],
+  ["GET", /^\/api\/projects$/, (_m, u) => k.listProjects({ include_archived: flag(u, "archived") })],
   ["POST", /^\/api\/projects$/, async (_m, _u, r) => k.createProject(await body(r))],
   ["PATCH", /^\/api\/projects\/(\d+)$/, async (m, _u, r) => k.updateProject(Number(m[1]), await body(r))],
-  ["GET", /^\/api\/tasks$/, (_m, u) => {
-    const p = u.searchParams.get("project");
-    return k.listTasks({
-      project_id: p ? Number(p) : undefined,
-      include_done: true,
-      search: u.searchParams.get("q") ?? undefined,
-      tag: u.searchParams.get("tag") ?? undefined,
-      limit: 2000,
-    });
-  }],
+  ["POST", /^\/api\/projects\/(\d+)\/resume$/, async (m, _u, r) => k.setResume(Number(m[1]), { author: "you", ...(await body(r)) })],
+  ["POST", /^\/api\/projects\/(\d+)\/import$/, async (m, _u, r) => repo.importTasks(Number(m[1]), (await body(r)).source)],
+  ["GET", /^\/api\/git$/, () => repo.gitForProjects(k.listProjects())],
+  ["GET", /^\/api\/scan$/, (_m, u) => repo.discoverRepos(u.searchParams.get("dir") || "~", num(u, "depth") ?? 3)],
+  ["GET", /^\/api\/tasks$/, (_m, u) => k.listTasks({
+    project_id: num(u, "project"),
+    include_done: true,
+    search: u.searchParams.get("q") ?? undefined,
+    tag: u.searchParams.get("tag") ?? undefined,
+    focus: flag(u, "focus") ? ["focus"] : undefined,
+    limit: 3000,
+  })],
   ["POST", /^\/api\/tasks$/, async (_m, _u, r) => k.createTask(await body(r))],
   ["GET", /^\/api\/tasks\/(\d+)$/, (m) => k.getTask(Number(m[1]))],
-  ["PATCH", /^\/api\/tasks\/(\d+)$/, async (m, _u, r) => k.updateTask(Number(m[1]), await body(r))],
+  ["PATCH", /^\/api\/tasks\/(\d+)$/, async (m, _u, r) => k.updateTask(Number(m[1]), await body(r), "you")],
   ["DELETE", /^\/api\/tasks\/(\d+)$/, (m) => { k.deleteTask(Number(m[1])); return { ok: true }; }],
+  ["POST", /^\/api\/tasks\/(\d+)\/claim$/, async (m, _u, r) => k.claimTask(Number(m[1]), (await body(r)).agent || "you")],
+  ["DELETE", /^\/api\/tasks\/(\d+)\/claim$/, (m) => k.releaseTask(Number(m[1]))],
   ["POST", /^\/api\/notes$/, async (_m, _u, r) => k.addNote({ author: "you", ...(await body(r)) })],
-  ["GET", /^\/api\/notes$/, (_m, u) => {
-    const p = u.searchParams.get("project");
-    return k.listNotes({ project_id: p ? Number(p) : undefined, limit: 100 });
-  }],
+  ["GET", /^\/api\/notes$/, (_m, u) => k.listNotes({ project_id: num(u, "project"), limit: 100 })],
 ];
 
 createServer(async (req, res) => {

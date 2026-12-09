@@ -33,15 +33,31 @@ Plenty of task trackers and agent orchestrators exist. They're built for teams, 
 
 ## What you get
 
-- **🗺 One overview of everything:** every project's open, active and blocked counts, everything in progress or waiting on you, and a feed of what your agents did recently.
-- **🤖 Agent-native via MCP:** Claude Code, Codex, Cursor or any MCP client can read the board, create tasks, move them through statuses and log progress notes. An agent passes its working directory and Sidequest works out which project it's in.
-- **📝 A progress log you'll actually read:** agents leave notes like *"blocked: Safari sends HEIC, need a decoder"* so you can pick any project back up weeks later.
-- **🖱 A fast web board:** drag and drop, quick-add, search, tags, priorities and full task history. It refreshes live while agents work, has light and dark themes (or follows your system), and supports keyboard shortcuts (`/` search, `n` new task, `Esc` close).
-- **🔒 Local-first, for real:** everything lives in `~/.sidequest/sidequest.db`. No telemetry, no login, no server to shut down. It works on a plane.
+**Know where everything stands**
+- **🔥 Focus levels.** Mark each project *Focus*, *Active*, *Low* or *Parked*. The overview, the sidebar and your agents all put Focus projects first; parked ones get out of the way.
+- **🏷 Project tags** like `oss`, `client`, `mobile`. Filter the whole overview by tag in one click.
+- **📍 "Where I left off".** Every project keeps a pinned resume card (what state it's in, the next step) that agents update at the end of each session. Open any project weeks later and you know exactly what to do.
+- **⚠️ Needs attention.** Focus projects that have gone quiet, tasks stuck in progress or blocked for over a week, and overdue tasks are surfaced at the top of the overview.
+- **🌿 Git status on every card**: branch, last commit, uncommitted and unpushed work, read locally from each repo.
+- **🗓 This week.** A digest of what shipped, what's new and what went quiet across all projects. Great for Friday reviews and "what I built this week" posts.
+
+**Let your agents do the bookkeeping**
+- **🤖 MCP-native.** Claude Code, Codex, Cursor or any MCP client can read the board, plan tasks, log progress and record where they left off. An agent passes its working directory and Sidequest works out which project it's in.
+- **🙋 Agent claims.** When an agent starts a task it claims it, and the board shows *claude-code is working on this*. If two sessions grab the same task, the second one gets a warning.
+
+**Zero-friction capture**
+- **⌨️ Terminal commands.** `sidequest add "fix login bug"` from inside any repo, `sidequest status` for a colour summary, `sidequest resume` to see where you left off.
+- **🔍 Discover repos.** `sidequest scan ~/code` (or the button in the UI) finds every git repo and registers the ones you pick, descriptions included.
+- **📥 Import** `TODO`/`FIXME` comments or open GitHub issues as tasks. Re-running skips what's already there.
+- **⌘K command palette** to jump to any project or task and run any action from the keyboard. Plus due dates, priorities, drag and drop, and light and dark themes.
+
+**Yours**
+- **🔒 Local-first, for real.** Everything lives in `~/.sidequest/sidequest.db`. No telemetry, no login, no server to shut down. It works on a plane.
+- **🚀 Always on, if you want.** `sidequest service install` starts the board at login (launchd on macOS, systemd on Linux).
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/board-dark.png">
-  <img alt="All tasks across projects" src="docs/board-light.png">
+  <source media="(prefers-color-scheme: dark)" srcset="docs/project-dark.png">
+  <img alt="A project page with the where-I-left-off card, git status and the task board" src="docs/project-light.png">
 </picture>
 
 ## Quick start
@@ -91,11 +107,12 @@ args = ["-y", "sidequest-hq", "mcp"]
 ```md
 ## Project tracking
 Track work on the Sidequest board (MCP server `sidequest`):
-- At session start, call get_project with the current working directory.
-  If the project isn't registered, create it with create_project (name + path).
-- Move tasks through statuses as you work (in_progress → review/done; blocked with a reason).
-- Log progress, decisions and handoff context with add_note.
-- Create tasks for bugs or follow-ups you notice but don't fix.
+- At session start, call get_project with the current working directory and read
+  "resume" (where things were left). If the project isn't registered, create it.
+- When starting a task, update_task to in_progress with agent: "<your name>".
+- Log progress, decisions and findings with add_note; create tasks for bugs or
+  follow-ups you notice but don't fix. Use blocked (with a reason), review and done.
+- Before finishing, call set_resume with where you left off and the next step.
 ```
 
 Then ask an agent *"what's on my plate across all my projects?"* and watch it call `get_overview`.
@@ -114,28 +131,45 @@ Each agent session starts its own small `sidequest mcp` process. All processes s
 
 | Thing | What it is |
 |---|---|
-| **Project** | A name, a directory path and a description. Any path *inside* that directory resolves to the project, so agents just pass their cwd. |
-| **Task** | A title, description, status, priority and tags. Statuses: `backlog → todo → in_progress → blocked → review → done`. Priorities: `urgent`, `high`, `medium`, `low`. Status changes are logged automatically. |
+| **Project** | A name, directory path, description, **focus level** (`focus`, `active`, `low`, `parked`), tags, links and a **resume** (where you left off and the next step). Any path *inside* the directory resolves to the project, so agents just pass their cwd. |
+| **Task** | A title, description, status, priority, tags, optional due date and optional agent claim. Statuses: `backlog → todo → in_progress → blocked → review → done`. Priorities: `urgent`, `high`, `medium`, `low`. Status changes are logged automatically. |
 | **Note** | A timestamped entry in the progress log, attached to a task or to a whole project. |
 
 ### MCP tools
 
 | Tool | Description |
 |---|---|
-| `get_overview` | Shows all projects, everything in progress, blocked or in review, and recent notes |
-| `get_project` | Shows one project's open tasks by status, recently done tasks and notes |
-| `list_projects` · `create_project` · `update_project` | Manage projects |
-| `list_tasks` · `get_task` · `create_task` · `update_task` · `delete_task` | Manage tasks. `update_task` takes an optional `note` |
+| `get_overview` | Shows every project ordered by focus, what needs attention, everything in flight and recent notes. Filter by tag |
+| `get_project` | Shows one project's resume, git status, attention items, open tasks, recently done tasks and notes |
+| `set_resume` | Records where work left off and the next step |
+| `get_digest` | Shows what was completed, created and noted over the last N days, plus quiet projects |
+| `list_projects` · `create_project` · `update_project` | Manage projects, including focus, tags (`add_tags`/`remove_tags`) and links |
+| `list_tasks` · `get_task` · `create_task` · `update_task` · `delete_task` | Manage tasks, with due dates, filters by focus and overdue, and an optional `note` and `agent` |
+| `claim_task` · `release_task` | Say who's working on what. A conflicting claim returns a warning |
 | `add_note` · `list_notes` | Write and read the progress log |
+| `discover_repos` · `import_tasks` | Find unregistered git repos, and import TODO comments or GitHub issues |
 
 ## CLI
 
 ```
-sidequest [web]     Start the board            --port <n>  --host <addr>  --open
-sidequest demo      Try it with sample projects (throwaway DB, port 4748)
-sidequest mcp       Run the MCP server over stdio
-sidequest setup     Print MCP config snippets for popular agents
+sidequest [web]                   Start the board          --port <n>  --host <addr>  --open
+sidequest demo                    Try it with sample projects (throwaway DB, port 4748)
+sidequest service install         Start the board at login (launchd / systemd); also uninstall | status
+
+sidequest status [--all]          Focus projects, what needs attention, what's in flight
+sidequest add "title"             Add a task to the current repo's project
+                                  -p <project> --priority <p> --tag <t> --status <s> --due YYYY-MM-DD
+sidequest note "text"             Log a note (-p <project>, -t <task id>)
+sidequest resume ["left" "next"]  Show or set where you left off
+sidequest focus <level>           Set the current project's focus: focus | active | low | parked
+sidequest scan [dir] [-y]         Find git repos and register them
+sidequest import <todos|github>   Import TODO comments or open GitHub issues
+
+sidequest mcp                     Run the MCP server over stdio
+sidequest setup                   Print MCP config snippets for popular agents
 ```
+
+Commands that act on a project use `-p <name|id|path>` or the directory you're in.
 
 | Env var | Default |
 |---|---|
@@ -143,11 +177,11 @@ sidequest setup     Print MCP config snippets for popular agents
 | `SIDEQUEST_PORT` | `4747` |
 | `SIDEQUEST_HOST` | `127.0.0.1` |
 
-> **Tip:** to keep the board always on, run `npm i -g sidequest-hq` and start `sidequest` at login with launchd, systemd or a terminal tab you never close.
+> **Tip:** for the terminal commands and the login service, install globally: `npm i -g sidequest-hq`, then `sidequest service install`.
 
 ## FAQ
 
-**Does my data leave my machine?** No. Nothing is sent anywhere: no analytics and no accounts. The only network traffic is your browser talking to `127.0.0.1`.
+**Does my data leave my machine?** No. Nothing is sent anywhere: no analytics and no accounts. The only network traffic is your browser talking to `127.0.0.1`, plus GitHub if *you* run "import GitHub issues" (that uses your own `gh` CLI).
 
 **Can I back it up or sync it?** It's a single SQLite file, so you can copy it, put it in iCloud or Dropbox, or commit a snapshot. Run `sqlite3 ~/.sidequest/sidequest.db .dump` for a plain-text export.
 
@@ -170,7 +204,7 @@ The stack is TypeScript, `better-sqlite3`, the official MCP SDK, Node's `http` m
 
 - [ ] Task dependencies and sub-tasks
 - [ ] Link tasks to branches and PRs
-- [ ] Import from GitHub Issues and `TODO` comments
+- [ ] Recurring tasks and reminders
 - [ ] Optional: start an agent on a task in a git worktree
 
 Ideas and PRs welcome. Open an issue.
