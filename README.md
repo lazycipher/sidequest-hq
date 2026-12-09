@@ -46,6 +46,8 @@ Plenty of task trackers and agent orchestrators exist. They're built for teams, 
 
 ## Quick start
 
+Requires **Node.js 22+**.
+
 **1. Start the board**
 
 ```sh
