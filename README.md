@@ -179,6 +179,22 @@ Commands that act on a project use `-p <name|id|path>` or the directory you're i
 
 > **Tip:** for the terminal commands and the login service, install globally: `npm i -g sidequest-hq`, then `sidequest service install`.
 
+## Upgrading
+
+Releases follow [semver](https://semver.org). While we're on `0.x`, a minor release can change behaviour, and anything that needs action from you is listed under **Upgrading** in the [changelog](CHANGELOG.md).
+
+Your data lives in `~/.sidequest/sidequest.db`, outside the package, so upgrading never replaces it. Schema changes are additive and applied on startup. If you want a safety net first: `cp ~/.sidequest/sidequest.db ~/.sidequest/sidequest.db.bak`.
+
+| How you run it | Upgrade |
+|---|---|
+| `npx sidequest-hq` | `npx sidequest-hq@latest` |
+| MCP config using `npx -y sidequest-hq mcp` | Restart your agent session. Use `sidequest-hq@latest` in the config to always track the newest release. |
+| Global install | `npm i -g sidequest-hq@latest` |
+| Login service | After upgrading, run `sidequest service install`. It re-registers the service and restarts the board. |
+| Git checkout | `git pull && npm install && npm run build`, then restart the board |
+
+Check what you're on with `sidequest --version`.
+
 ## FAQ
 
 **Does my data leave my machine?** No. Nothing is sent anywhere: no analytics and no accounts. The only network traffic is your browser talking to `127.0.0.1`, plus GitHub if *you* run "import GitHub issues" (that uses your own `gh` CLI).
