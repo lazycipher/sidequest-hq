@@ -91,7 +91,7 @@
   .palette-btn:hover { border-color: var(--line-2); color: var(--text-2); }
   .palette-btn kbd { margin-left: auto; }
   .nav { overflow-y: auto; flex: 1; padding: 4px 10px 10px; }
-  .nav-item { display: flex; align-items: center; gap: 10px; padding: 6px 10px; border-radius: var(--radius-sm); cursor: pointer; color: var(--text-2); font-weight: 500; transition: background .12s, color .12s; }
+  .nav-item { text-decoration: none; display: flex; align-items: center; gap: 10px; padding: 6px 10px; border-radius: var(--radius-sm); cursor: pointer; color: var(--text-2); font-weight: 500; transition: background .12s, color .12s; }
   .nav-item:hover { background: var(--hover); color: var(--text); }
   .nav-item.active { background: var(--surface); color: var(--text); box-shadow: var(--shadow-sm); outline: 1px solid var(--line); }
   .nav-item .name { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -142,6 +142,13 @@
   .resume .next { font-weight: 600; display: flex; gap: 6px; align-items: flex-start; margin-top: 3px; }
   .resume .next svg { color: var(--accent); margin-top: 2px; }
   .resume .edit { position: absolute; top: 8px; right: 8px; }
+  .resume .k.toggle { background: none; border: 0; padding: 0; text-align: left; text-transform: uppercase; max-width: calc(100% - 32px); }
+  .resume .k.toggle:hover { color: var(--text-2); }
+  .resume .k.toggle svg { width: 14px; height: 14px; }
+  .resume .k .peek { text-transform: none; letter-spacing: 0; font-size: 12.5px; font-weight: 500; color: var(--text); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .strip.collapsed > * { padding-top: 9px; padding-bottom: 9px; min-width: 0; justify-content: center; }
+  .strip.collapsed .resume { display: flex; flex-direction: column; justify-content: center; }
+  .strip.collapsed .gitcard .msg, .strip.collapsed .gitcard .when, .strip.collapsed .gitcard .stats2 { display: none; }
   .resume form { display: flex; flex-direction: column; gap: 8px; }
   .resume textarea { min-height: 52px; }
   .gitcard { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 12px 16px; box-shadow: var(--shadow-sm); font-size: 12.5px; display: flex; flex-direction: column; gap: 6px; min-width: 0; }
@@ -269,7 +276,9 @@
   .drawer.open { transform: none; }
   .drawer-h { display: flex; align-items: center; gap: 8px; padding: 12px 14px 12px 20px; border-bottom: 1px solid var(--line); }
   .drawer-h .id { font: 12px var(--mono); color: var(--muted); }
-  .drawer-b { flex: 1; overflow-y: auto; padding: 18px 20px 24px; display: flex; flex-direction: column; gap: 16px; }
+  .drawer-b { flex: 1; min-height: 0; overflow-y: auto; padding: 18px 20px 24px; display: flex; flex-direction: column; gap: 16px; }
+  .drawer-b > * { flex-shrink: 0; }
+  .drawer-f { flex-shrink: 0; padding: 12px 20px 16px; border-top: 1px solid var(--line); }
   .title-input { font-size: 19px; font-weight: 650; letter-spacing: -.015em; border: 1px solid transparent; background: none; padding: 4px 8px; margin: -4px -8px; border-radius: var(--radius-sm); width: calc(100% + 16px); }
   .title-input:hover { background: var(--hover); }
   .title-input:focus { outline: none; background: var(--surface); border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
@@ -288,7 +297,7 @@
   .tl.system::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--line-2); margin-right: 8px; }
   .composer { border: 1px solid var(--line); border-radius: 10px; background: var(--surface); overflow: hidden; transition: border-color .15s, box-shadow .15s; }
   .composer:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
-  .composer textarea { border: 0; width: 100%; padding: 10px 12px; min-height: 64px; background: none; resize: vertical; outline: none; }
+  .composer textarea { display: block; border: 0; width: 100%; padding: 10px 12px; min-height: 64px; max-height: 30vh; background: none; resize: vertical; outline: none; }
   .composer .bar2 { display: flex; justify-content: space-between; align-items: center; padding: 6px 8px 6px 12px; border-top: 1px solid var(--line); background: var(--surface-2); }
   .modal-bg { position: fixed; inset: 0; background: rgba(10,10,15,.4); backdrop-filter: blur(3px); display: none; align-items: center; justify-content: center; z-index: 20; }
   .modal-bg.open { display: flex; animation: fade .15s; }
@@ -440,10 +449,11 @@ const FOCUS = [
   ["parked", "Parked", "Paused or someday. Hidden from the overview"],
 ];
 const S = {
-  view: location.hash.slice(1) || localStorage.view || "overview",
+  view: "overview",
   projects: [], tasks: [], overview: null, digest: null, git: {},
   tagFilter: localStorage.tagFilter || "", showParked: false, focusOnly: localStorage.focusOnly === "1",
-  parkedOpen: false, digestDays: 7, editResume: false, openTask: null, editingProject: null,
+  parkedOpen: false, digestDays: 7, editResume: false, openTask: null, taskId: null, editingProject: null,
+  resumeCollapsed: localStorage.resumeCollapsed === "1",
 };
 
 const $ = (id) => document.getElementById(id);
@@ -518,12 +528,69 @@ async function loadGit(force) {
   gitAt = Date.now();
   try { S.git = await api("/git"); render(); } catch {}
 }
-function go(view) { S.view = localStorage.view = view; S.editResume = false; history.replaceState(null, "", "#" + view); load(); }
-window.addEventListener("hashchange", () => location.hash.slice(1) !== S.view && go(location.hash.slice(1) || "overview"));
+
+// ---------- routing ----------
+// /overview, /tasks, /week, /projects/:id. An open task is ?task=:id on top of any of them.
+function pathFor(view) {
+  return /^p\d+$/.test(view) ? "/projects/" + view.slice(1) : view === "all" ? "/tasks" : "/" + view;
+}
+function viewFor(path) {
+  const m = path.match(/^\/projects\/(\d+)\/?$/);
+  if (m) return "p" + m[1];
+  return { "/tasks": "all", "/week": "week" }[path.replace(/\/$/, "")] || "overview";
+}
+function go(view) {
+  hideTask();
+  if (location.pathname + location.search !== pathFor(view)) history.pushState(null, "", pathFor(view));
+  route();
+}
+function route(initial) {
+  let view = viewFor(location.pathname);
+  if (/^p\d+$/.test(view) && !S.projects.some((p) => "p" + p.id === view)) {
+    view = "overview";
+    history.replaceState(null, "", pathFor(view));
+  }
+  const changed = view !== S.view;
+  if (changed) S.editResume = false;
+  S.view = localStorage.view = view;
+  const id = +new URLSearchParams(location.search).get("task") || null;
+  if (!id) hideTask();
+  else if (id !== S.taskId) showTask(id);
+  if (changed || initial) load();
+}
+window.addEventListener("popstate", () => route());
+document.addEventListener("click", (e) => {
+  const a = e.target.closest("a[data-view]");
+  if (!a || e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+  e.preventDefault(); go(a.dataset.view);
+});
+async function init() {
+  S.projects = await api("/projects");
+  const old = location.hash.slice(1); // links from before path routing: #p4, #week, #all
+  if (/^(p\d+|overview|all|week)$/.test(old)) history.replaceState(null, "", pathFor(old));
+  else if (location.pathname === "/") history.replaceState(null, "", pathFor(localStorage.view || "overview") + location.search);
+  route(true);
+}
 
 // ---------- render ----------
+// The board re-renders every few seconds. Rebuilding a container resets its scrollbars, so save and
+// restore them (keyed by role, columns by status) unless we've moved to a different view or task.
+const SCROLLERS = ".page, .board, .cards, .drawer-b";
+const scrollKey = (e) => e.matches(".cards") ? "cards:" + e.closest(".col")?.dataset.status : e.className.split(" ")[0];
+function setHTML(el, html, keepScroll) {
+  const saved = keepScroll ? [...el.querySelectorAll(SCROLLERS)].map((e) => [scrollKey(e), e.scrollTop, e.scrollLeft]) : [];
+  el.innerHTML = html;
+  for (const [key, top, left] of saved) {
+    const e = [...el.querySelectorAll(SCROLLERS)].find((x) => scrollKey(x) === key);
+    if (e) { e.scrollTop = top; e.scrollLeft = left; }
+  }
+}
+function setView(html) {
+  setHTML($("view"), html, S.renderedView === S.view);
+  S.renderedView = S.view;
+}
 function renderNav() {
-  const item = (id, inner, cls = "") => `<div class="nav-item ${S.view === id ? "active" : ""} ${cls}" onclick="go('${id}')">${inner}</div>`;
+  const item = (id, inner, cls = "") => `<a class="nav-item ${S.view === id ? "active" : ""} ${cls}" href="${pathFor(id)}" data-view="${id}">${inner}</a>`;
   const projItem = (p) => item("p" + p.id, `<span class="dot" ${hstyle(p.name)}></span><span class="name">${esc(p.name)}</span>
       ${p.blocked ? `<span class="badge red" title="${p.blocked} blocked">${p.blocked}</span>` : ""}<span class="badge" title="${p.open_tasks} open">${p.open_tasks}</span>`, p.focus === "parked" ? "dim" : "");
   let html = item("overview", `${icon("grid")}<span class="name">Overview</span>`) +
@@ -543,7 +610,9 @@ function renderNav() {
       html += `<div class="group-h">${f === "focus" ? `<span style="color:var(--fire);display:grid">${icon("flame")}</span>` : ""}${name}</div>` + list.map(projItem).join("");
     }
   }
+  const navTop = $("nav").scrollTop;
   $("nav").innerHTML = html;
+  $("nav").scrollTop = navTop;
 }
 
 function renderHeader() {
@@ -579,6 +648,7 @@ let lastHeaderKey = "";
 function render() {
   renderNav();
   const p = currentProject();
+  document.title = (p ? p.name : { all: "All tasks", week: "This week" }[S.view] || "Overview") + " · Sidequest HQ";
   const key = S.view + JSON.stringify(p || {}) + S.focusOnly + S.digestDays;
   const searchFocused = document.activeElement?.id === "search";
   if (key !== lastHeaderKey || !searchFocused) { renderHeader(); lastHeaderKey = key; }
@@ -601,13 +671,13 @@ function renderOverview() {
   const o = S.overview;
   if (!o) return;
   if (!o.projects.length && !S.tagFilter && !o.parked_count) {
-    $("view").innerHTML = `<div class="page"><div class="hero-empty">
+    setView(`<div class="page"><div class="hero-empty">
       <div class="logo" style="width:48px;height:48px;margin:auto;border-radius:14px"><svg class="i" style="width:24px;height:24px"><use href="#i-arrow"/></svg></div>
       <h3>No side projects yet</h3>
       <div>Find the git repos on this machine, add one by hand, or let your coding agent register the repo it's in:</div>
       <pre>"Register this project on Sidequest and add a task for what we're doing"</pre>
       <div style="display:flex;gap:8px;justify-content:center"><button class="btn primary" onclick="openDiscover()">${icon("radar")}Discover repos</button><button class="btn" onclick="openProjectModal()">${icon("plus")}New project</button></div>
-    </div></div>`;
+    </div></div>`);
     return;
   }
   const sum = (k) => o.projects.reduce((a, p) => a + p[k], 0);
@@ -633,7 +703,7 @@ function renderOverview() {
   };
   const groups = FOCUS.map(([f, name]) => [f, name, o.projects.filter((p) => p.focus === f)]).filter((g) => g[2].length);
 
-  $("view").innerHTML = `<div class="page"><div class="page-inner">
+  setView(`<div class="page"><div class="page-inner">
     ${o.tags.length || o.parked_count ? `<div class="toolbar">${o.tags.length ? `<span class="lbl2">Tags</span><button class="tagf ${!S.tagFilter ? "on" : ""}" onclick="setTag('')">All</button>${o.tags.map((t) => `<button class="tagf ${S.tagFilter === t.tag ? "on" : ""}" onclick="setTag('${esc(t.tag)}')">#${esc(t.tag)}<small>${t.count}</small></button>`).join("")}` : ""}
       <span style="flex:1"></span>${o.parked_count ? `<button class="btn sm ${S.showParked ? "on" : ""}" onclick="S.showParked=!S.showParked;load()">${S.showParked ? "Hide" : "Show"} parked (${o.parked_count})</button>` : ""}</div>` : ""}
     ${att}
@@ -660,14 +730,14 @@ function renderOverview() {
           <div class="note-body">${esc(n.body)}</div></div></div>`).join("")
         : `<div class="empty">No activity yet. Agents log progress here with <code>add_note</code>.</div>`}</div>
     </div>
-  </div></div>`;
+  </div></div>`);
 }
 
 function renderWeek() {
   const d = S.digest;
   if (!d) return;
   const li = (ic, color, text, when, onclick) => `<li ${onclick ? `style="cursor:pointer" onclick="${onclick}"` : ""}><span style="color:${color}">${icon(ic)}</span><span>${text}</span><span class="when">${when}</span></li>`;
-  $("view").innerHTML = `<div class="page"><div class="page-inner">
+  setView(`<div class="page"><div class="page-inner">
     <div class="stats">
       <div class="stat"><div class="k st-done">${icon("check")}Completed</div><div class="v">${d.totals.completed}</div></div>
       <div class="stat"><div class="k">${icon("plus")}Created</div><div class="v">${d.totals.created}</div></div>
@@ -675,7 +745,7 @@ function renderWeek() {
       <div class="stat"><div class="k">${icon("folder")}Projects moved</div><div class="v">${d.projects.length}</div></div>
     </div>
     ${d.projects.length ? d.projects.map((x) => `<div class="wk-proj">
-      <h4><span class="dot" ${hstyle(x.project.name)}></span><a href="#p${x.project.id}" style="text-decoration:none">${esc(x.project.name)}</a>${focusPill(x.project.focus)}<span class="sp"></span>
+      <h4><span class="dot" ${hstyle(x.project.name)}></span><a href="${pathFor("p" + x.project.id)}" data-view="p${x.project.id}" style="text-decoration:none">${esc(x.project.name)}</a>${focusPill(x.project.focus)}<span class="sp"></span>
         <span class="when">${x.completed.length} done · ${x.created.length} new · ${x.notes.length} notes</span></h4>
       <div class="wk-cols">
         ${x.completed.length ? `<div><span class="lbl">Shipped</span><ul class="wk-list">${x.completed.map((t) => li("check", "var(--green)", esc(t.title), ago(t.completed_at), `openTask(${t.id})`)).join("")}</ul></div>` : ""}
@@ -684,11 +754,17 @@ function renderWeek() {
       </div></div>`).join("") : `<div class="panel"><div class="empty">Nothing happened in the last ${d.days} days.</div></div>`}
     ${d.quiet.length ? `<div class="panel"><div class="panel-h">${icon("snow")}Quiet this period<span class="badge ml">${d.quiet.length}</span></div>
       ${d.quiet.map((p) => `<div class="row" onclick="go('p${p.id}')"><span class="dot" ${hstyle(p.name)}></span><span class="grow">${esc(p.name)}</span>${focusPill(p.focus)}</div>`).join("")}</div>` : ""}
-  </div></div>`;
+  </div></div>`);
 }
 
+function toggleResume() {
+  S.resumeCollapsed = !S.resumeCollapsed;
+  localStorage.resumeCollapsed = S.resumeCollapsed ? "1" : "0";
+  render();
+}
 function renderStrip(p) {
   const g = S.git[p.id];
+  const collapsed = S.resumeCollapsed && !S.editResume && !!(p.resume || p.next_step);
   const resume = S.editResume
     ? `<form onsubmit="saveResume(event, ${p.id})">
         <div><span class="k">Where I left off</span><textarea class="field" name="resume" placeholder="What state are things in?">${esc(p.resume)}</textarea></div>
@@ -696,16 +772,18 @@ function renderStrip(p) {
         <div class="actions"><button type="button" class="btn ghost sm" onclick="S.editResume=false;render()">Cancel</button><button class="btn primary sm">Save</button></div></form>`
     : p.resume || p.next_step
       ? `<button class="btn ghost icon edit" title="Edit" onclick="S.editResume=true;render()">${icon("edit")}</button>
-        <div class="k">Where I left off ${p.resume_updated_at ? `<span style="text-transform:none;letter-spacing:0;font-weight:500">· ${ago(p.resume_updated_at)}</span>` : ""}</div>
-        <div class="left">${esc(p.resume) || `<span style="color:var(--muted)">-</span>`}</div>
-        ${p.next_step ? `<div class="k">Next step</div><div class="next">${icon("next")}<span>${esc(p.next_step)}</span></div>` : ""}`
+        <button class="k toggle" aria-expanded="${!collapsed}" title="${collapsed ? "Expand" : "Collapse"}" onclick="toggleResume()">${icon(collapsed ? "right" : "down")}<span style="white-space:nowrap">Where I left off</span>${collapsed
+          ? `<span class="peek">${esc(p.next_step || p.resume)}</span>`
+          : p.resume_updated_at ? `<span style="text-transform:none;letter-spacing:0;font-weight:500">· ${ago(p.resume_updated_at)}</span>` : ""}</button>
+        ${collapsed ? "" : `<div class="left">${esc(p.resume) || `<span style="color:var(--muted)">-</span>`}</div>
+        ${p.next_step ? `<div class="k">Next step</div><div class="next">${icon("next")}<span>${esc(p.next_step)}</span></div>` : ""}`}`
       : `<div class="k">Where I left off</div><div class="left" style="color:var(--muted)">Nothing recorded yet. Agents fill this in with <code>set_resume</code> at the end of a session.</div>
         <button class="btn sm" onclick="S.editResume=true;render()">${icon("edit")}Write it now</button>`;
   const git = g ? `<div class="row1">${icon("branch")}${esc(g.branch)}<span style="flex:1"></span>${g.remote ? `<a class="icon-btn" href="${esc(g.remote)}" target="_blank" rel="noopener" title="Open remote">${icon("arrow")}</a>` : ""}</div>
       ${g.last_commit ? `<div class="msg" title="${esc(g.last_commit)}">${esc(g.last_commit)}</div><div class="when">last commit ${ago(g.last_commit_at)}</div>` : `<div class="when">No commits yet</div>`}
       <div class="stats2">${gitBits(g)}</div>`
     : `<div class="row1" style="color:var(--muted)">${icon("branch")}No git info</div><div class="when">${p.path ? "No git repository at this project's path." : "Set the project's directory to see branch, uncommitted and unpushed work."}</div>`;
-  return `<div class="strip"><div class="resume">${resume}</div><div class="gitcard">${git}</div></div>`;
+  return `<div class="strip ${collapsed ? "collapsed" : ""}"><div class="resume">${resume}</div><div class="gitcard">${git}</div></div>`;
 }
 
 function renderBoard(p) {
@@ -726,7 +804,7 @@ function renderBoard(p) {
       </div>
     </div>`;
   }).join("")}</div>`;
-  $("view").innerHTML = (p ? renderStrip(p) : "") + board;
+  setView((p ? renderStrip(p) : "") + board);
 }
 
 // ---------- actions ----------
@@ -791,11 +869,26 @@ async function quickAdd(input, status) {
 }
 
 // ---------- task drawer ----------
-async function openTask(id) {
-  const t = await api("/tasks/" + id);
+function taskUrl(id) {
+  const u = new URL(location.href);
+  id ? u.searchParams.set("task", id) : u.searchParams.delete("task");
+  return u.pathname + u.search;
+}
+function openTask(id) {
+  if (S.taskId) history.replaceState(history.state, "", taskUrl(id));
+  else history.pushState({ task: true }, "", taskUrl(id));
+  showTask(id);
+}
+async function showTask(id) {
+  S.taskId = id;
+  let t;
+  try { t = await api("/tasks/" + id); }
+  catch { if (S.taskId === id) closeTask(); return; }
+  if (S.taskId !== id) return; // closed or switched while loading
+  const same = S.openTask?.id === id;
   S.openTask = t;
   const sel = (id, opts, cur) => `<select class="field" id="${id}" onchange="saveTask()">${opts.map(([v, n]) => `<option value="${v}" ${String(v) === String(cur) ? "selected" : ""}>${esc(n)}</option>`).join("")}</select>`;
-  $("drawer").innerHTML = `
+  setHTML($("drawer"), `
     <div class="drawer-h"><span class="chip proj" ${hstyle(t.project_name)}>${esc(t.project_name)}</span><span class="id">#${t.id}</span>
       <span style="flex:1"></span><span class="when">created ${ago(t.created_at)}</span>
       <button class="btn ghost icon" title="Close (Esc)" onclick="closeTask()">${icon("x")}</button></div>
@@ -813,27 +906,42 @@ async function openTask(id) {
       <div><span class="lbl">Activity</span><div class="timeline">${t.notes.map((n) => n.author === "system"
         ? `<div class="tl system">${esc(n.body)} · ${ago(n.created_at)}</div>`
         : `<div class="tl"><div class="avatar ${n.author === "you" ? "you" : ""}">${esc(initials(n.author))}</div><div class="bubble"><div class="who"><b>${esc(n.author)}</b>${ago(n.created_at)}</div><div class="note-body">${esc(n.body)}</div></div></div>`).join("") || `<div class="empty" style="padding:6px 0;text-align:left">No activity yet</div>`}</div></div>
-      <div class="composer"><textarea id="f-note" placeholder="Write a note…" onkeydown="if(event.key==='Enter'&&(event.metaKey||event.ctrlKey))addNote()"></textarea>
-        <div class="bar2"><span class="when"><kbd>${isMac ? "⌘" : "Ctrl"}</kbd> <kbd>↵</kbd> to post</span><button class="btn primary" onclick="addNote()">Comment</button></div></div>
       <div><button class="btn ghost danger" onclick="deleteTask(${t.id}, this)">${icon("trash")}Delete task</button></div>
-    </div>`;
+    </div>
+    <div class="drawer-f"><div class="composer"><textarea id="f-note" placeholder="Write a note…" onkeydown="if(event.key==='Enter'&&(event.metaKey||event.ctrlKey))addNote()"></textarea>
+      <div class="bar2"><span class="when"><kbd>${isMac ? "⌘" : "Ctrl"}</kbd> <kbd>↵</kbd> to post</span><button class="btn primary" onclick="addNote()">Comment</button></div></div></div>`, same);
   $("drawer").classList.add("open"); $("scrim").classList.add("open");
 }
-function closeTask() { $("drawer").classList.remove("open"); $("scrim").classList.remove("open"); S.openTask = null; }
+function hideTask() {
+  // Blur first, so an edit still sitting in a field fires its change handler and gets saved.
+  if ($("drawer").contains(document.activeElement)) document.activeElement.blur();
+  $("drawer").classList.remove("open"); $("scrim").classList.remove("open"); S.openTask = null; S.taskId = null;
+}
+function closeTask() {
+  if (!S.taskId) return;
+  hideTask();
+  if (history.state?.task) history.back();
+  else history.replaceState(null, "", taskUrl(null));
+}
 async function saveTask() {
-  await api("/tasks/" + S.openTask.id, { method: "PATCH", body: {
-    title: $("f-title").value.trim() || S.openTask.title, status: $("f-status").value, priority: $("f-priority").value, project_id: +$("f-project").value,
+  const t = S.openTask;
+  if (!t) return;
+  await api("/tasks/" + t.id, { method: "PATCH", body: {
+    title: $("f-title").value.trim() || t.title, status: $("f-status").value, priority: $("f-priority").value, project_id: +$("f-project").value,
     tags: $("f-tags").value.split(",").map((s) => s.trim()).filter(Boolean), description: $("f-desc").value, due_date: $("f-due").value || null,
   } });
   toast("Saved");
-  await openTask(S.openTask.id); load();
+  if (S.taskId === t.id) await showTask(t.id);
+  load();
 }
-async function releaseClaim(id) { await api(`/tasks/${id}/claim`, { method: "DELETE" }); await openTask(id); load(); }
+async function releaseClaim(id) { await api(`/tasks/${id}/claim`, { method: "DELETE" }); if (S.taskId === id) await showTask(id); load(); }
 async function addNote() {
   const body = $("f-note").value.trim();
   if (!body) return;
-  await api("/notes", { method: "POST", body: { project_id: S.openTask.project_id, task_id: S.openTask.id, body } });
-  await openTask(S.openTask.id); load();
+  const { id, project_id } = S.openTask;
+  await api("/notes", { method: "POST", body: { project_id, task_id: id, body } });
+  if (S.taskId === id) { await showTask(id); $("drawer").querySelector(".drawer-b").scrollTop = 1e9; }
+  load();
 }
 async function deleteTask(id, btn) {
   if (btn.dataset.confirm !== "1") { btn.dataset.confirm = "1"; btn.innerHTML = `${icon("trash")}Click again to delete`; return; }
@@ -867,13 +975,15 @@ async function saveProject(e) {
   };
   if (S.editingProject) {
     await api("/projects/" + S.editingProject.id, { method: "PATCH", body: { ...body, archived: f.archived.checked } });
-    if (f.archived.checked) S.view = localStorage.view = "overview";
+    closeModal(); loadGit(true);
+    if (f.archived.checked) return go("overview");
   } else {
     const p = await api("/projects", { method: "POST", body });
-    S.view = localStorage.view = "p" + p.id;
-    history.replaceState(null, "", "#" + S.view);
+    S.projects = await api("/projects");
+    closeModal(); loadGit(true);
+    return go("p" + p.id);
   }
-  closeModal(); loadGit(true); load();
+  load();
 }
 
 // ---------- discover ----------
@@ -974,7 +1084,7 @@ setInterval(() => {
     (a && ["INPUT", "TEXTAREA", "SELECT"].includes(a.tagName) && (a.value || a.closest(".drawer")));
   if (!busy && !document.hidden) load();
 }, 5000);
-load();
+init();
 </script>
 </body>
 </html>
