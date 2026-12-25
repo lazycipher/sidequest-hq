@@ -273,7 +273,7 @@ export function updateTask(id: number, patch: TaskInput, author = "system"): Tas
     patch.priority ?? t.priority, JSON.stringify(cleanTags(patch.tags) ?? t.tags), patch.position ?? t.position,
     due === undefined ? t.due_date : due, status, id);
   if (patch.status && patch.status !== t.status) {
-    addNote({ project_id: t.project_id, task_id: id, author: "system", body: `Status: ${t.status} → ${patch.status}${author !== "system" ? ` (${author})` : ""}` });
+    addNote({ task_id: id, author: "system", body: `Status: ${t.status} → ${patch.status}${author !== "system" ? ` (${author})` : ""}` });
   }
   return getTask(id);
 }
@@ -305,9 +305,17 @@ export function deleteTask(id: number) {
 
 // ---------- notes (progress log) ----------
 
-export function addNote(input: { project_id: number; task_id?: number | null; author?: string; body: string }): Note {
+/** A note on a task belongs to that task's project, so project_id is optional when task_id is given (and must match if both are). */
+export function addNote(input: { project_id?: number | null; task_id?: number | null; author?: string; body: string }): Note {
+  let project_id = input.project_id;
+  if (input.task_id) {
+    const t = getTask(input.task_id);
+    if (project_id != null && project_id !== t.project_id) throw new Error(`Task #${t.id} belongs to project ${t.project_id}, not ${project_id}`);
+    project_id = t.project_id;
+  }
+  if (project_id == null) throw new Error("Give task_id or project_id");
   const info = db.prepare("INSERT INTO notes (project_id, task_id, author, body) VALUES (?, ?, ?, ?)")
-    .run(input.project_id, input.task_id ?? null, input.author ?? "agent", input.body);
+    .run(project_id, input.task_id ?? null, input.author ?? "agent", input.body);
   if (input.task_id) db.prepare("UPDATE tasks SET updated_at = datetime('now') WHERE id = ?").run(input.task_id);
   return db.prepare("SELECT * FROM notes WHERE id = ?").get(Number(info.lastInsertRowid)) as Note;
 }

@@ -125,7 +125,8 @@ async function note() {
   const k = await db();
   const body = pos.slice(1).join(" ").trim() || die('Usage: sidequest note "what happened" [-p project] [-t task]');
   const taskId = flag("--task") ? Number(flag("--task")) : undefined;
-  const project_id = taskId ? k.getTask(taskId).project_id : (await currentProject(k)).id;
+  // With --task the project comes from the task; an explicit -p still has to match it.
+  const project_id = !taskId || has("--project") ? (await currentProject(k)).id : undefined;
   k.addNote({ project_id, task_id: taskId, body, author: "you" });
   console.log(`${green("✓")} Noted.`);
 }

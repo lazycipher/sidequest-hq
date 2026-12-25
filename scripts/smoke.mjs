@@ -113,6 +113,24 @@ try {
   const html = await (await fetch("http://127.0.0.1:4799/")).text();
   assert.ok(html.includes("Sidequest HQ"));
 
+  // notes take their project from the task
+  const post = (path, body, method = "POST") => fetch(`http://127.0.0.1:4799/api${path}`, { method, body: JSON.stringify(body) });
+  const noted = await post("/notes", { task_id: t2.id, body: "task only" });
+  assert.equal(noted.status, 200);
+  assert.equal((await noted.json()).project_id, p.id, "project_id derived from task_id");
+  const mismatch = await post("/notes", { task_id: t2.id, project_id: side.id, body: "wrong project" });
+  assert.equal(mismatch.status, 400, "conflicting project_id rejected over HTTP");
+  assert.match((await mismatch.json()).error, /belongs to project/);
+  assert.equal((await post("/notes", { body: "orphan" })).status, 400);
+  assert.equal((await call("add_note", { task_id: t2.id, body: "mcp task only" })).project_id, p.id);
+  const mcpMismatch = await client.callTool({ name: "add_note", arguments: { task_id: t2.id, project: "side", body: "x" } });
+  assert.ok(mcpMismatch.isError, "conflicting project rejected over MCP");
+  const cli = (...args) => execFileSync(process.execPath, ["dist/cli.js", "note", ...args], { env, stdio: "pipe" });
+  cli("cli task only", "-t", String(t2.id));
+  assert.throws(() => cli("x", "-t", String(t2.id), "-p", "side"), /belongs to project/);
+  const moved = await post(`/tasks/${t2.id}`, { project_id: side.id, status: "todo" }, "PATCH");
+  assert.equal(moved.status, 200, "changing project and status together still works");
+
   console.log("✓ smoke test passed");
 } finally {
   web?.kill();

@@ -203,8 +203,8 @@ server.registerTool("add_note", {
     project: projectRef.optional().describe("Required if task_id is not given"), author: z.string().optional().describe("Default: agent"),
   },
 }, wrap(({ body, task_id, project, author }) => {
-  const project_id = task_id ? k.getTask(task_id).project_id : pid(project);
-  if (!project_id) throw new Error("Give task_id or project");
+  const project_id = pid(project);
+  if (!project_id && !task_id) throw new Error("Give task_id or project");
   return k.addNote({ project_id, task_id, body, author });
 }));
 
